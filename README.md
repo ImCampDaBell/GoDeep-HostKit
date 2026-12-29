@@ -128,6 +128,25 @@ web server. `deploy/` has ready-to-edit `godeep.service` (systemd) and `Caddyfil
   cloudflared as a service so it starts on boot). Set
   `PUBLIC_BASE_URL=https://godeep.your-domain.com`.
 
+### Free website / landing page options
+
+- **GitHub Pages** (free for public repos) can host a static website at
+  `https://<your-username>.github.io/<repo>/` - handy as a landing page with your server
+  address, instructions and links. GitHub Pages is static-only, so it cannot run this
+  Python server or the SQLite database itself; the server still runs on your PC/VPS or
+  through a tunnel, and the game client still uses that server address.
+- Other free static hosts work the same way: **Cloudflare Pages**, **Netlify** and
+  **Vercel** all offer free static sites (and free subdomains; your own domain can be
+  attached if you have one).
+- Free/cheap places to run the Python server itself: free-tier cloud VMs (for example
+  Oracle Cloud Always Free, Google Cloud e2-micro free tier) or free web-service tiers
+  (Render, Railway, Fly.io, PythonAnywhere). Check their current limits: the server
+  needs a persistent disk for `server/data/godeep.sqlite3` (SQLite), and free web-service
+  tiers often sleep when idle or wipe ephemeral disks on redeploy.
+- The built-in `/editor` page is already served by the server at your server address
+  (for example `https://godeep.your-domain.com/editor`), so a separate website is
+  optional.
+
 ### Hosting notes
 
 - Bind uvicorn to `127.0.0.1` (as in `deploy/godeep.service`) when Caddy, Nginx or
