@@ -1,0 +1,7 @@
+# Caddy reverse proxy with automatic HTTPS certificates.
+# Install Caddy, put this in /etc/caddy/Caddyfile, replace the domain with yours,
+# point the domain's DNS at the server, then: sudo systemctl reload caddy
+# Editor: https://godeep.your-domain.com/editor   Health: https://godeep.your-domain.com/health
+godeep.your-domain.com {
+	reverse_proxy 127.0.0.1:8000
+}

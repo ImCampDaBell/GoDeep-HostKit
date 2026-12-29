@@ -63,6 +63,84 @@ Set `PUBLIC_BASE_URL` in `server/.env` to the address your players will use (for
 `http://192.168.1.20:8000` on your LAN or `https://godeep.your-domain.com` for a tunnel),
 restart the server, and use that same address in the client that connects to it.
 
+## Hosting on your own server or with your own domain
+
+The server is also the website: it serves the editor at `/editor`, the health check at
+`/health` and all game API endpoints on the same address, so you do not need a separate
+web server. `deploy/` has ready-to-edit `godeep.service` (systemd) and `Caddyfile`
+(automatic HTTPS).
+
+### Option A - LAN only (same Wi-Fi)
+
+1. Start the server: `./start.sh` (Linux/macOS) or `start.bat` (Windows).
+2. Find your PC's LAN address (for example `192.168.1.20`) and set
+   `PUBLIC_BASE_URL=http://192.168.1.20:8000` in `server/.env`, then restart the server.
+3. Allow TCP port 8000 through your firewall (on Windows, allow Python on Private networks).
+4. Players use `http://192.168.1.20:8000` as their server address; you open
+   `http://192.168.1.20:8000/editor` (or `http://127.0.0.1:8000/editor` on the PC itself).
+
+### Option B - VPS / always-on server + your own domain (HTTPS website)
+
+1. Install Python 3.11+ and git on the VPS, then copy/clone this repository to
+   `/opt/godeep/GoDeep-HostKit`.
+2. Create the virtualenv and settings on the server:
+
+   ```
+   cd /opt/godeep/GoDeep-HostKit/server
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   .venv/bin/python setup_env.py
+   ```
+
+3. Edit `server/.env`: set `PUBLIC_BASE_URL=https://godeep.your-domain.com`, keep
+   `PORT=8000`, and keep the generated `EDITOR_PASSWORD` / `EDITOR_SECRET` private.
+4. Point your domain's DNS A/AAAA record at the VPS and allow TCP ports 80 and 443 in the
+   VPS firewall / cloud security group.
+5. Put an HTTPS reverse proxy in front of the app. With [Caddy](https://caddyserver.com)
+   (certificates are obtained and renewed automatically): install Caddy, copy
+   `deploy/Caddyfile` to `/etc/caddy/Caddyfile`, replace `godeep.your-domain.com` with
+   your domain, then `sudo systemctl reload caddy`. Nginx or Apache work the same way:
+   proxy `https://godeep.your-domain.com` to `http://127.0.0.1:8000`.
+6. Run the server as a service so it survives reboots and crashes: copy
+   `deploy/godeep.service` to `/etc/systemd/system/godeep.service`, adjust `User`,
+   `WorkingDirectory` and the paths, then:
+
+   ```
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now godeep
+   ```
+
+7. Check it: `curl https://godeep.your-domain.com/health` should return
+   `{"ok":true,...}`. Your website/editor is `https://godeep.your-domain.com/editor`;
+   players use `https://godeep.your-domain.com` as their server address.
+8. Back up `server/data/godeep.sqlite3` (the entire database) regularly.
+
+### Option C - Cloudflare Tunnel (no open ports)
+
+- **Temporary URL for testing:** `start.bat --tunnel` (Windows) or `./start.sh --tunnel`
+  prints a random `https://....trycloudflare.com` address. Put that address in
+  `PUBLIC_BASE_URL` (or use the `godeep-config.txt` override on test headsets) and in the
+  client. Quick-tunnel addresses change on every restart.
+- **Permanent URL with your own domain:** install `cloudflared`, then
+  `cloudflared tunnel login`, `cloudflared tunnel create godeep`,
+  `cloudflared tunnel route dns godeep godeep.your-domain.com`, and run the tunnel with a
+  config that routes `godeep.your-domain.com` to `http://127.0.0.1:8000` (install
+  cloudflared as a service so it starts on boot). Set
+  `PUBLIC_BASE_URL=https://godeep.your-domain.com`.
+
+### Hosting notes
+
+- Bind uvicorn to `127.0.0.1` (as in `deploy/godeep.service`) when Caddy, Nginx or
+  cloudflared is in front of it; bind to `0.0.0.0` only when players connect directly to
+  `PORT`.
+- Use an `https://` address for anything on the internet.
+- The editor has a single shared password (`EDITOR_PASSWORD`): anyone with the URL and
+  password can edit players, so use a long password and do not share it.
+- Restart the server after changing `server/.env` (`sudo systemctl restart godeep` on a
+  VPS). On a public domain, run
+  `python tools/smoke_test.py https://your-domain --editor-password <pw>` to verify the
+  full path; the script sends a Unity-like User-Agent to pass Cloudflare bot checks.
+
 ## Settings (`server/.env`)
 
 | Key | Meaning |
@@ -100,6 +178,7 @@ private-server lambdas. `CLAUDE.md` has a more detailed contributor guide.
 
 ```
 start.bat, start.sh          one-command setup / start
+deploy/                      example godeep.service (systemd) + Caddyfile (HTTPS proxy)
 server/main.py               FastAPI app: login, /health, routers, editor
 server/config.py             .env loading and server constants
 server/services/             SQLite store, defaults, accounts, catalog, inventory

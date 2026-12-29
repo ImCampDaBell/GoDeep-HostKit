@@ -1,0 +1,20 @@
+# systemd unit for the Go Deep 0.1.7 private server.
+# Copy to /etc/systemd/system/godeep.service, adjust User / WorkingDirectory / paths,
+# then: sudo systemctl daemon-reload && sudo systemctl enable --now godeep
+#
+# --host 127.0.0.1 expects a reverse proxy (Caddy/Nginx) or cloudflared in front.
+# Use --host 0.0.0.0 only when clients connect directly to PORT.
+[Unit]
+Description=Go Deep 0.1.7 private server
+After=network.target
+
+[Service]
+Type=simple
+User=godeep
+WorkingDirectory=/opt/godeep/GoDeep-HostKit/server
+ExecStart=/opt/godeep/GoDeep-HostKit/server/.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
