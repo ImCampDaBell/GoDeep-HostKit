@@ -63,6 +63,23 @@ Set `PUBLIC_BASE_URL` in `server/.env` to the address your players will use (for
 `http://192.168.1.20:8000` on your LAN or `https://godeep.your-domain.com` for a tunnel),
 restart the server, and use that same address in the client that connects to it.
 
+## Optional: Discord login notifications (webhook)
+
+The server can post a short message to one of your Discord channels whenever a player
+logs in. This uses a Discord **webhook** (not a full bot):
+
+1. In Discord, open your server's **Server Settings -> Integrations -> Webhooks** (or the
+   channel's **Edit Channel -> Integrations -> Webhooks**) and click **New Webhook**.
+2. Give it a name, choose the channel, and click **Copy Webhook URL**.
+3. In `server/.env`, set `ADMIN_DISCORD_WEBHOOK=<the webhook URL>` and restart the server.
+4. Each login now posts a message like `[GoDeep] Player (100...) logged in`. Leave the
+   setting blank to turn notifications off. Keep the webhook URL private - anyone who has
+   it can post to that channel.
+
+A full Discord bot (slash commands, account linking, etc.) is not included in this
+repository; the official Go Deep Discord bot / account linking is not part of this
+private server.
+
 ## Hosting on your own server or with your own domain
 
 The server is also the website: it serves the editor at `/editor`, the health check at
