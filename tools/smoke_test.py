@@ -17,6 +17,7 @@ What it does:
 Every line says PASS or FAIL; the script exits 1 on any failure.
 """
 import argparse
+import base64
 import hashlib
 import http.cookiejar
 import json
@@ -127,10 +128,22 @@ else:
     print("skip  editor checks (pass --editor-password)")
 
 # ---- login -------------------------------------------------------------------------
+# Throwaway RSA-2048 public key (X.509 SPKI, base64) used to check the 0.1.7
+# contentEncryptionKey handshake: the client sends contentKeyPublicKey and expects
+# data.contentEncryptionKey = {fileName, version, wrappedKeyBase64} back.
+TEST_CONTENT_PUBLIC_KEY = (
+    "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAve74MY26Y8tyfqIdVdp7G6ds6gWgeNQH/LbibF+xPi4y"
+    "3ytwAiAMPDoJ8u0fH71ARxwxSW777RbPTK93BpydYqDMbNdRzTsQTKc2GGeA92DcH0U/O8gQaPpBR1xFEpT31E3RcX"
+    "nnlDpAaVAg+plGdhIRlGrUKkvu1bJ3UXywh4pfSpLQ6BT20Gx9FvSVfoRIhgsUbFNK32jvx+IIAnK+QZv8LqowrFGDF"
+    "PryWZ3eUIoPW0O2FKiHFkeFoNjYSTKqX2L1diwBRbtmDj89PBXUSKekBwCJBLQYm1eaf7VNkoLCFWzhs7rtDYr3RMF9"
+    "LK8E9MdA+JwJf17BmDM+2VegjwIDAQAB"
+)
 login_body = {
     "accountID": ACC, "oculusName": NAME, "applicationVersion": "0.1.7", "compatVersion": "smoke",
     "oculusNonce": "nonce-" + uuid.uuid4().hex[:8], "sessionNonce": hashlib.sha256(b"smoke").hexdigest(),
     "password": "n1h0KX*dm,~1!,-j",
+    "contentBuild": 1, "contentKeyVersion": "5a6d33af13f6d926afb5dbce8e0c4731", "contentIntegrity": 1,
+    "contentKeyPublicKey": TEST_CONTENT_PUBLIC_KEY,
 }
 s, d = login(login_body)
 acc = d.get("account") if isinstance(d, dict) else None
@@ -149,6 +162,18 @@ sess = (ns or {}).get("gameSessionID", "")
 check("login: new game session", isinstance(ns, dict) and bool(sess) and bool(ns.get("expireTimestamp")), str(sess[:12]))
 check("login: serverTime", isinstance(d, dict) and bool(d.get("serverTime")), str((d or {}).get("serverTime")))
 check("login: lists", isinstance(d, dict) and isinstance(d.get("metaIAPs"), list) and isinstance(d.get("pendingMessages"), list) and isinstance(d.get("privateServers"), list))
+_ck = d.get("contentEncryptionKey") if isinstance(d, dict) else None
+_ck_wrapped = b""
+try:
+    _ck_wrapped = base64.b64decode((_ck or {}).get("wrappedKeyBase64") or "")
+except Exception:
+    pass
+check("login: contentEncryptionKey handshake",
+      isinstance(_ck, dict) and set(_ck.keys()) == {"fileName", "version", "wrappedKeyBase64"}
+      and _ck.get("fileName") == "trass_terrain.bundle"
+      and _ck.get("version") == "5a6d33af13f6d926afb5dbce8e0c4731"
+      and len(_ck_wrapped) == 256,
+      f"{sorted(_ck.keys()) if isinstance(_ck, dict) else _ck!r} wrapped={len(_ck_wrapped)}")
 if editor_ok:
     # editor_ok means grant_all_researchables was switched on above
     _ri = (acc or {}).get("researched_item") or []
