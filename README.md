@@ -76,9 +76,34 @@ logs in. This uses a Discord **webhook** (not a full bot):
    setting blank to turn notifications off. Keep the webhook URL private - anyone who has
    it can post to that channel.
 
-A full Discord bot (slash commands, account linking, etc.) is not included in this
-repository; the official Go Deep Discord bot / account linking is not part of this
-private server.
+## Optional: Discord bot (slash commands)
+
+The repository includes an optional Discord bot (`tools/discord_bot.py`) with read-only
+admin slash commands: `/status` (server overview), `/players [search]` (player list),
+`/player <account_id>` (one account's details) and `/logs [category] [limit]` (recent
+log lines). It talks to the running server's editor API using `EDITOR_PASSWORD`.
+
+1. Open https://discord.com/developers/applications -> **New Application** -> **Bot** ->
+   **Reset Token** and copy the token.
+2. Invite it to your Discord server: **OAuth2 -> URL Generator**, tick the scopes `bot`
+   and `applications.commands`, tick permissions **Send Messages** and **Embed Links**,
+   open the generated URL and add it to your server.
+3. In `server/.env` set `DISCORD_BOT_TOKEN=<token>`. Optional: `DISCORD_GUILD_ID=<your
+   Discord server ID>` makes slash commands appear immediately (Discord Settings ->
+   Advanced -> Developer Mode, right-click your server -> Copy Server ID);
+   `DISCORD_ADMIN_ROLE_ID=<role ID>` lets that role use the commands (members with the
+   **Manage Server** permission can always use them).
+4. Start the server, then run `start-bot.bat` (Windows) or `./start-bot.sh`
+   (Linux/macOS). The first run installs `discord.py` into `server/.venv` from
+   `server/requirements-bot.txt`. Keep its window open.
+5. In Discord use `/status`, `/players`, `/player <account_id>` or `/logs`; replies are
+   ephemeral (only you see them).
+
+Notes: the bot token is a secret - keep it in `server/.env` and never commit it. The bot
+connects to `DISCORD_BOT_API_URL` (default `http://127.0.0.1:<PORT>`); if you run the bot
+on another machine, set `DISCORD_BOT_API_URL=https://your-domain` and `EDITOR_PASSWORD`.
+`discord.py` is a separate optional dependency only needed when you run the bot. The
+official Go Deep Discord bot / account linking is not part of this private server.
 
 ## Hosting on your own server or with your own domain
 

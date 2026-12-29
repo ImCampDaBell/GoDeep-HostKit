@@ -25,6 +25,7 @@ Server layout:
 | `server/routers/editor_router.py` | Editor API (`/editor/api/...`) |
 | `server/static/editor_ui.html` | Single-page editor UI |
 | `tools/smoke_test.py` | End-to-end test against a running server |
+| `tools/discord_bot.py`, `server/requirements-bot.txt`, `start-bot.bat`/`start-bot.sh` | Optional `discord.py` admin slash-command bot (`/status`, `/players`, `/player <id>`, `/logs`); uses the editor API with `EDITOR_PASSWORD`; `discord.py` is optional and not imported by the server |
 
 ## Typical tasks
 
@@ -92,8 +93,11 @@ Unity-like `User-Agent` (the script already sends one) because of Cloudflare bot
 
 `DATA_DIR`, `PORT`, `PUBLIC_BASE_URL`, `EDITOR_PASSWORD`, `EDITOR_SECRET`, `SEED_WORLD`,
 `SESSION_HOURS`, `ENFORCE_VERSION`, `EXPECTED_APP_VERSION`, `EXPECTED_COMPAT_VERSION`,
-`ALLOWED_ACCOUNT_IDS`, `DISCORD_INVITE_URL`, `ADMIN_DISCORD_WEBHOOK`. See
-`server/.env.example`. `server/.env` is gitignored - never commit it or print its secrets.
+`ALLOWED_ACCOUNT_IDS`, `DISCORD_INVITE_URL`, `ADMIN_DISCORD_WEBHOOK`. Optional Discord
+bot settings: `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_ADMIN_ROLE_ID`,
+`DISCORD_BOT_API_URL` (see `tools/discord_bot.py` and README "Optional: Discord bot").
+See `server/.env.example`. `server/.env` is gitignored - never commit it or print its
+secrets.
 
 Runtime-editable settings live in the SQLite `config` collection (`config.main` in the
 editor Config page): `grant_all_researchables` (default false), `grant_all_items`
