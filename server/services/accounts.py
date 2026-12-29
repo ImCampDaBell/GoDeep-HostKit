@@ -3,6 +3,7 @@ import time
 
 import config
 from services import catalog as CAT
+from services import content_key as CK
 from services import defaults as D
 from services import inventory as INV
 
@@ -274,7 +275,7 @@ def do_login(store, body: dict) -> dict:
 
     store.log("login", f"{'new' if created else 'returning'} login {acc['displayName']} ({account_id})",
               {"app": app_ver, "compat": compat, "session": acc["gameSessionID"][:8]})
-    return {
+    reply = {
         "account": D.account_for_login(acc, researched_for_login(store, acc)),
         "metaIAPs": cfg,
         "accountID": account_id,
@@ -286,6 +287,17 @@ def do_login(store, body: dict) -> dict:
         },
         "privateServers": priv,
     }
+    # The 0.1.7 client's session sync requires a contentEncryptionKey object
+    # wrapping the content key with the RSA public key the client generated for
+    # this login (contentKeyPublicKey in the request).
+    if body.get("contentKeyPublicKey"):
+        try:
+            ck = CK.build_content_encryption_key(body)
+            if ck:
+                reply["contentEncryptionKey"] = ck
+        except Exception as exc:
+            store.log("login", f"contentKeyPublicKey rejected: {exc}", {"accountID": account_id})
+    return reply
 
 
 def check_session(account: dict, body: dict):

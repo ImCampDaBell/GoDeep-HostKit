@@ -57,12 +57,23 @@ Unity-like `User-Agent` (the script already sends one) because of Cloudflare bot
 
 - **Login** `POST /questLogIntoAccount`: request JSON has `applicationVersion`,
   `compatVersion`, `oculusNonce`, `sessionNonce`, `accountID` (numeric user id),
-  `oculusName`, `password`. Success reply is `{"data": <reply>}` - the 0.1.7 client
-  parses login fields from `parsed["data"]`, so successful replies **must** be wrapped.
-  The inner reply has `account`, `metaIAPs`, `accountID`, `serverTime`, `pendingMessages`,
-  `newGameSession` (`gameSessionID`, `expireTimestamp`), `privateServers`. Errors stay
-  raw at the top level: `{"err_type": "<CODE>", "message": "..."}`. Dates are ISO-8601
-  UTC strings (`YYYY-MM-DDTHH:MM:SS.mmmZ`).
+  `oculusName`, `password`; the 0.1.7 client also adds `contentBuild`,
+  `contentKeyVersion` (`"5a6d33af13f6d926afb5dbce8e0c4731"`), `contentIntegrity` and
+  `contentKeyPublicKey` (base64 X.509 RSA-2048 public key). Success reply is
+  `{"data": <reply>}` - the 0.1.7 client parses login fields from `parsed["data"]`, so
+  successful replies **must** be wrapped. The inner reply has `account`, `metaIAPs`,
+  `accountID`, `serverTime`, `pendingMessages`, `newGameSession` (`gameSessionID`,
+  `expireTimestamp`), `privateServers`. When the request contains `contentKeyPublicKey`,
+  the reply must also include `contentEncryptionKey` with **exactly three keys**:
+  `fileName` = `"trass_terrain.bundle"`, `version` =
+  `"5a6d33af13f6d926afb5dbce8e0c4731"`, `wrappedKeyBase64` =
+  base64(RSA-OAEP-SHA256(clientPublicKey, 32-byte content key)); the client validates
+  those keys and Base64 round-trip and decrypts the wrapped key, otherwise the login
+  fails with "Please sign in again.". `server/services/content_key.py` implements the
+  DER parser and OAEP-SHA256 encryption with the standard library only
+  (`build_content_encryption_key`). Errors stay raw at the top level:
+  `{"err_type": "<CODE>", "message": "..."}`. Dates are ISO-8601 UTC strings
+  (`YYYY-MM-DDTHH:MM:SS.mmmZ`).
 - **Account researchables** inside `account`: string lists `researched_item`,
   `researched_block`, `researched_blockSet`, `researched_cosmetic` (outfit group keys
   like `miner` count as cosmetic). The camelCase `researched*Keys` fields are only a

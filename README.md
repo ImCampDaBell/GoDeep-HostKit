@@ -80,8 +80,12 @@ restart the server, and use that same address in the client that connects to it.
 ## Wire protocol (summary)
 
 - `POST /questLogIntoAccount` - plain JSON login. On success the reply must be wrapped in
-  `{"data": { ... }}` (the 0.1.7 client reads login fields from `parsed["data"]`). Login
-  errors stay at the top level: `{"err_type": "<CODE>", "message": "..."}`.
+  `{"data": { ... }}` (the 0.1.7 client reads login fields from `parsed["data"]`). When
+  the request includes `contentKeyPublicKey` (base64 X.509 RSA public key), the reply
+  also includes `contentEncryptionKey` (`fileName` `"trass_terrain.bundle"`, `version`
+  `"5a6d33af13f6d926afb5dbce8e0c4731"`, `wrappedKeyBase64` = RSA-OAEP-SHA256 wrapped
+  32-byte key), which the client requires for session sync. Login errors stay at the top
+  level: `{"err_type": "<CODE>", "message": "..."}`.
 - `POST /2015-03-31/functions/<name>/invocations` - Lambda invoke endpoint. Every reply is
   an API-Gateway envelope `{"statusCode": 200, "body": "<JSON string>"}` (the body is a
   string, even for booleans). Bodies that contain an `err_type` are application errors.
