@@ -257,6 +257,14 @@ tools/smoke_test.py          end-to-end server test
   seeded again at startup when `SEED_WORLD=1`.
 - Never commit `server/.env`, `server/data/`, `.venv/` or logs.
 
+## FAQ
+
+- **Why doesn't this repository include the APK configuration or build template
+  files?** This public repository is server-side only: it holds the backend, web editor
+  and server tooling as a clean, self-contained web service. The APK template and
+  configuration tools are kept separate and are not published in this repository. See
+  "What you get" above for what is included here.
+
 ## Disclaimer and compliance
 
 - This is an unofficial, fan-made private-server backend. It is not affiliated with,
