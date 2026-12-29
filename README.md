@@ -1,0 +1,131 @@
+# Go Deep 0.1.7 private server (self-host backend)
+
+Run your own Go Deep 0.1.7 backend on your own PC, with a web editor for players,
+globals, bundles and logs. This repository is the **server side only**: the FastAPI
+backend, the SQLite store, the API Gateway / Lambda / Cognito-compatible endpoints and
+the `/editor` web admin site. It does not contain any game files, game client or client
+modification code.
+
+It is an unofficial, fan-made project for private, self-hosted play. It is not
+affiliated with, sponsored by or endorsed by Trass Games. See
+[Disclaimer and compliance](#disclaimer-and-compliance).
+
+## What you get
+
+- **A server** that runs in a console window on your PC (`start.bat` on Windows,
+  `start.sh` on Linux/macOS): login and accounts, inventories, bases, bundles, globals,
+  private servers, achievements, fake AWS Cognito/STS credentials, and a web editor at
+  `/editor`.
+- **One SQLite file** (`server/data/godeep.sqlite3`) stores everything: accounts,
+  containers, bases, private servers, config, logs. No database server to install.
+- **An end-to-end smoke test** (`tools/smoke_test.py`) that logs in a throwaway account
+  and exercises all endpoints against a running server.
+- **Optional admin switches** on the Config page: `grant_all_researchables`,
+  `grant_all_items`, `all_item_stack_count`, free kit items, store SKUs, grind multiplier,
+  and a **Grant everything** button on the Players page. Both grant switches are off by
+  default, so a fresh install behaves like a normal private server.
+
+## What you need
+
+- A PC that stays on while people play (Windows, Linux or macOS).
+- **Python 3.11+**: on Windows get it from https://www.python.org/downloads/ and tick
+  "Add python.exe to PATH" (the `python` that opens the Microsoft Store does not work).
+- A Go Deep 0.1.7 client that connects to your server address (not included here).
+- Optional: a domain or Cloudflare tunnel (`start.bat --tunnel` / `./start.sh --tunnel`)
+  if players connect over the internet instead of your LAN.
+
+## Setup
+
+### 1. Start the server
+
+Windows: double-click `start.bat`. Linux/macOS: `./start.sh`.
+
+The first run installs the Python packages (`fastapi`, `uvicorn`) into `server/.venv`,
+creates `server/.env` with a random editor password (printed in the window and stored as
+`EDITOR_PASSWORD` in `server/.env`), and starts the server on port 8000.
+
+Check it: `python tools/smoke_test.py http://127.0.0.1:8000 --editor-password <password>`
+
+It should end with `ALL PASS`. The test account (`o_1000000000000001`) is deleted again
+unless you pass `--keep`.
+
+### 2. Open the editor
+
+Go to `http://127.0.0.1:8000/editor` (or `https://<your-domain>/editor`) and sign in
+with any name and the `EDITOR_PASSWORD` from `server/.env`.
+
+Pages: Overview, Players (edit, reset, give items, grant everything, delete), Config
+(feature switches), Globals, Bundles, Private servers, Logs, Reports.
+
+### 3. Point your players at your server
+
+Set `PUBLIC_BASE_URL` in `server/.env` to the address your players will use (for example
+`http://192.168.1.20:8000` on your LAN or `https://godeep.your-domain.com` for a tunnel),
+restart the server, and use that same address in the client that connects to it.
+
+## Settings (`server/.env`)
+
+| Key | Meaning |
+|---|---|
+| `DATA_DIR` | Folder for `godeep.sqlite3` (relative to `server/` unless absolute) |
+| `PORT` | Listen port, default 8000 |
+| `PUBLIC_BASE_URL` | Address players use to reach this server |
+| `EDITOR_PASSWORD` / `EDITOR_SECRET` | Editor sign-in and session cookie signing (generated on first run; never commit `.env`) |
+| `SEED_WORLD` | Insert default globals/bundles/config into an empty database at startup |
+| `SESSION_HOURS` | How long a login game session stays valid |
+| `ENFORCE_VERSION` / `EXPECTED_APP_VERSION` / `EXPECTED_COMPAT_VERSION` | Optional client version gate (`INCOMPATIBLE_VERSION` reply) |
+| `ALLOWED_ACCOUNT_IDS` | Optional comma-separated allowlist of account IDs (blank = everyone) |
+| `ADMIN_DISCORD_WEBHOOK` | Optional webhook for login notifications |
+
+## Wire protocol (summary)
+
+- `POST /questLogIntoAccount` - plain JSON login. On success the reply must be wrapped in
+  `{"data": { ... }}` (the 0.1.7 client reads login fields from `parsed["data"]`). Login
+  errors stay at the top level: `{"err_type": "<CODE>", "message": "..."}`.
+- `POST /2015-03-31/functions/<name>/invocations` - Lambda invoke endpoint. Every reply is
+  an API-Gateway envelope `{"statusCode": 200, "body": "<JSON string>"}` (the body is a
+  string, even for booleans). Bodies that contain an `err_type` are application errors.
+- `POST /` - fake Cognito Identity (`X-Amz-Target: AWSCognitoIdentityService.*`) and STS
+  (`Action=...`, XML) responses.
+- `GET /health` - `{"ok": true}` health check.
+
+`server/routers/lambda_router.py` lists all 33 `g3_*` account/world lambdas and the 9
+private-server lambdas. `CLAUDE.md` has a more detailed contributor guide.
+
+## Project layout
+
+```
+start.bat, start.sh          one-command setup / start
+server/main.py               FastAPI app: login, /health, routers, editor
+server/config.py             .env loading and server constants
+server/services/             SQLite store, defaults, accounts, catalog, inventory
+server/handlers/             account, inventory, bases, world, private servers
+server/routers/              lambda_router, aws_router, editor_router
+server/static/editor_ui.html single-page editor
+tools/smoke_test.py          end-to-end server test
+```
+
+## Development
+
+- Run a local server: `server\.venv\Scripts\python -m uvicorn main:app --host 0.0.0.0 --port 8000` from `server/`.
+- After server changes, run `tools/smoke_test.py` against the running server and make sure it ends with `ALL PASS`.
+- Data lives in `server/data/godeep.sqlite3` (gitignored). Delete it to reset; defaults are
+  seeded again at startup when `SEED_WORLD=1`.
+- Never commit `server/.env`, `server/data/`, `.venv/` or logs.
+
+## Disclaimer and compliance
+
+- This is an unofficial, fan-made private-server backend. It is not affiliated with,
+  sponsored by or endorsed by Trass Games. Go Deep and its assets belong to Trass Games.
+- This repository contains server code only. No game files, assets or client binaries are
+  included or redistributed. You need your own legitimate copy of Go Deep 0.1.7 and a
+  compatible client.
+- Use it only for private, self-hosted play on your own server. Do not use it to attack,
+  disrupt or harm the official game or other services, and do not use it to infringe
+  others' rights.
+- Never commit secrets: `server/.env`, editor passwords, signing keys and databases are
+  gitignored. Keep your credentials private.
+- The project's own code is MIT licensed (see `LICENSE`). Third-party Python packages
+  installed at runtime (FastAPI, Uvicorn) keep their own licenses.
+- If you are a rights holder and want something changed or removed, open an issue in this
+  repository.

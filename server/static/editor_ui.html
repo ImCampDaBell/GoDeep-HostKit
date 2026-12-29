@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go Deep 0.1.7 - Host Editor</title>
+<style>
+  :root { --bg:#0f1520; --panel:#161f2e; --panel2:#1c2739; --line:#2a3850; --text:#dbe5f2; --muted:#8fa2bc; --accent:#4aa8ff; --good:#36c98f; --warn:#ffb547; --bad:#ff5d6c; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  button, input, select, textarea { font: inherit; color: var(--text); }
+  button { background:#23324a; border:1px solid var(--line); border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:#1d5fa8; border-color:#2e7bd0; }
+  button.danger { background:#5a1f2a; border-color:#8a3040; }
+  button.small { padding:2px 8px; font-size:12px; }
+  input, select, textarea { background:#0d141f; border:1px solid var(--line); border-radius:6px; padding:6px 8px; width:100%; }
+  textarea { font-family: Consolas, ui-monospace, monospace; font-size:12.5px; resize: vertical; }
+  textarea.code { min-height: 110px; }
+  a { color: var(--accent); }
+  #app { display:flex; height:100%; }
+  #side { width:190px; background:var(--panel); border-right:1px solid var(--line); padding:14px 10px; display:flex; flex-direction:column; gap:4px; flex-shrink:0; }
+  .brand { font-weight:700; font-size:15px; padding:2px 8px 12px; }
+  .brand small { display:block; color:var(--muted); font-weight:400; }
+  .nav { padding:8px 10px; border-radius:6px; cursor:pointer; color:var(--muted); }
+  .nav.active, .nav:hover { background:var(--panel2); color:var(--text); }
+  #side .spacer { flex:1; }
+  #main { flex:1; overflow:auto; padding:18px 22px 60px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  h2 { font-size:15px; margin:18px 0 8px; }
+  .sub { color:var(--muted); margin-bottom:14px; }
+  .cards { display:flex; gap:12px; flex-wrap:wrap; margin:12px 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 16px; min-width:130px; }
+  .card .num { font-size:22px; font-weight:700; }
+  .card .lbl { color:var(--muted); font-size:12px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:14px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  tr.clickable { cursor:pointer; }
+  tr.clickable:hover { background:var(--panel2); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+  .row > * { flex:1; min-width:120px; }
+  .row > .fixed { flex:0 0 auto; min-width:0; }
+  label.f { display:block; color:var(--muted); font-size:12px; margin-bottom:3px; }
+  .field { margin-bottom:10px; }
+  .pill { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11.5px; background:#22314a; color:var(--muted); margin-right:4px; }
+  .pill.bad { background:#4b1f28; color:#ffb3bc; }
+  .pill.good { background:#173d33; color:#9be8c8; }
+  .muted { color:var(--muted); }
+  .right { text-align:right; }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  #login { position:fixed; inset:0; background:rgba(5,8,14,.92); display:flex; align-items:center; justify-content:center; z-index:50; }
+  #login .box { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:22px; width:330px; }
+  #login h1 { margin-bottom:10px; }
+  #toast { position:fixed; right:18px; bottom:18px; z-index:60; display:flex; flex-direction:column; gap:8px; align-items:flex-end; }
+  .toast { background:var(--panel2); border:1px solid var(--line); border-left:4px solid var(--accent); padding:9px 14px; border-radius:6px; max-width:420px; box-shadow:0 4px 18px rgba(0,0,0,.4); }
+  .toast.err { border-left-color:var(--bad); }
+  .toast.ok { border-left-color:var(--good); }
+  .hidden { display:none !important; }
+  pre.out { background:#0b111b; border:1px solid var(--line); border-radius:6px; padding:8px; overflow:auto; max-height:220px; font-size:12px; margin:6px 0 0; }
+  .logline td { font-size:12.5px; }
+</style>
+</head>
+<body>
+<div id="login" class="hidden">
+  <div class="box">
+    <h1>Host Editor</h1>
+    <div class="sub">Sign in with the EDITOR_PASSWORD from server/.env.</div>
+    <div class="field"><label class="f">Your name</label><input id="login-name" value="host"></div>
+    <div class="field"><label class="f">Editor password</label><input id="login-pass" type="password" autocomplete="current-password"></div>
+    <button class="primary" id="login-btn" style="width:100%">Sign in</button>
+    <div id="login-err" class="muted" style="color:var(--bad); margin-top:8px;"></div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <div id="side">
+    <div class="brand">Go Deep <small>0.1.7 host editor</small></div>
+    <div class="nav" data-tab="overview">Overview</div>
+    <div class="nav" data-tab="players">Players</div>
+    <div class="nav" data-tab="globals">Globals</div>
+    <div class="nav" data-tab="bundles">Bundles</div>
+    <div class="nav" data-tab="config">Config</div>
+    <div class="nav" data-tab="private">Private servers</div>
+    <div class="nav" data-tab="logs">Logs</div>
+    <div class="spacer"></div>
+    <div class="muted" id="who" style="padding:0 8px 6px; font-size:12px;"></div>
+    <button class="small" id="logout-btn">Sign out</button>
+  </div>
+  <div id="main"></div>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = (sel, root=document) => root.querySelector(sel);
+const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(msg, kind='') {
+  const d = document.createElement('div');
+  d.className = 'toast ' + kind;
+  d.textContent = msg;
+  $('#toast').appendChild(d);
+  setTimeout(() => d.remove(), 4200);
+}
+
+async function api(path, opts={}) {
+  const init = { method: opts.method || 'GET', headers: {}, credentials: 'same-origin' };
+  if (opts.body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
+  const res = await fetch(path, init);
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (res.status === 401) { showLogin(); throw new Error('not signed in'); }
+  if (!res.ok || (data && data.ok === false)) throw new Error((data && data.error) || ('HTTP ' + res.status));
+  return data;
+}
+
+let state = { tab: 'overview', me: null, players: [], selectedPlayer: null };
+
+function showLogin() { $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); }
+function showApp() { $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); }
+
+async function boot() {
+  try {
+    state.me = await api('/editor/api/me');
+    $('#who').textContent = 'signed in as ' + state.me.name;
+    showApp();
+    switchTab('overview');
+  } catch (e) { showLogin(); }
+}
+
+$('#login-btn').onclick = async () => {
+  $('#login-err').textContent = '';
+  try {
+    const r = await fetch('/editor/login', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin',
+      body: JSON.stringify({ name: $('#login-name').value, password: $('#login-pass').value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.ok) { $('#login-err').textContent = d.error || 'Sign in failed'; return; }
+    boot();
+  } catch (e) { $('#login-err').textContent = String(e); }
+};
+$('#login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#login-btn').click(); });
+$('#logout-btn').onclick = async () => { await fetch('/editor/logout', { method:'POST', credentials:'same-origin' }); location.reload(); };
+
+$$('.nav').forEach(n => n.onclick = () => switchTab(n.dataset.tab));
+
+function switchTab(tab) {
+  state.tab = tab;
+  $$('.nav').forEach(n => n.classList.toggle('active', n.dataset.tab === tab));
+  const main = $('#main');
+  main.innerHTML = '<div class="muted">Loading...</div>';
+  ({ overview: renderOverview, players: renderPlayers, globals: renderGlobals, bundles: renderBundles, config: renderConfig, private: renderPrivate, logs: renderLogs })[tab]()
+    .catch(e => { main.innerHTML = '<div class="panel">Error: ' + esc(e.message) + '</div>'; });
+}
+
+function parseJsonField(id, fallback) {
+  const raw = $('#' + id).value.trim();
+  if (!raw) return fallback;
+  try { return JSON.parse(raw); } catch (e) { throw new Error(id + ': invalid JSON (' + e.message + ')'); }
+}
+const pretty = (v) => JSON.stringify(v, null, 2);
+
+/* ---------------- overview ---------------- */
+async function renderOverview() {
+  const o = await api('/editor/api/overview');
+  $('#main').innerHTML = `
+    <h1>Overview</h1>
+    <div class="sub">Server status. Headsets reach this host at <b>${esc(o.public_base_url)}</b>.</div>
+    <div class="cards">
+      <div class="card"><div class="num">${o.accounts}</div><div class="lbl">accounts</div></div>
+      <div class="card"><div class="num">${o.online_recent}</div><div class="lbl">logins in last 10 min</div></div>
+      <div class="card"><div class="num">${o.containers}</div><div class="lbl">containers</div></div>
+      <div class="card"><div class="num">${o.bases}</div><div class="lbl">saved bases</div></div>
+      <div class="card"><div class="num">${o.private_servers}</div><div class="lbl">private servers</div></div>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Quick start</h2>
+      <ol class="muted" style="margin:0; padding-left:18px; line-height:1.8">
+        <li>Make an APK for this server: <code>python tools/configure_apk.py --apk GoDeep-0.1.7-godeep-template.apk --server ${esc(o.public_base_url)} --photon-app-id &lt;Fusion app id&gt; --photon-voice-app-id &lt;Voice app id&gt;</code></li>
+        <li>Install it on a headset (uninstall the Play Store build first) and log in.</li>
+        <li>Your player shows up under <b>Players</b>; edit names, roles, currencies, inventory and bans from there.</li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Storage</h2>
+      <div class="muted">Database file: <code>${esc(o.data_path)}</code> &middot; version gate: ${o.enforce_version ? 'on' : 'off'} &middot; port ${o.port}</div>
+    </div>`;
+}
+
+/* ---------------- players ---------------- */
+async function renderPlayers() {
+  const q = state.playerQuery || '';
+  const d = await api('/editor/api/players?limit=500&q=' + encodeURIComponent(q));
+  state.players = d.players;
+  $('#main').innerHTML = `
+    <h1>Players</h1>
+    <div class="sub">Accounts that have logged in. Click a player to edit.</div>
+    <div class="row">
+      <input id="player-search" placeholder="Search by name or account ID" value="${esc(q)}">
+      <button class="fixed" id="player-search-btn">Search</button>
+      <button class="fixed" id="player-refresh-btn">Refresh</button>
+    </div>
+    <div class="panel" style="padding:0">
+      <table>
+        <thead><tr><th>Name</th><th>Account ID</th><th>Currencies</th><th>Logins</th><th>Last seen</th><th>Flags</th></tr></thead>
+        <tbody>${d.players.map(p => `
+          <tr class="clickable" data-id="${esc(p.accountID)}">
+            <td><b>${esc(p.displayName)}</b></td>
+            <td class="muted">${esc(p.accountID)}</td>
+            <td>${Object.entries(p.currencies || {}).map(([k,v]) => `<span class="pill">${esc(k)} ${esc(v)}</span>`).join('')}</td>
+            <td>${esc(p.loginCount)}</td>
+            <td class="muted">${esc((p.lastLoginAt || '').replace('T',' ').slice(0,19))}</td>
+            <td>${p.banStatus && (p.banStatus.permBan || p.banStatus.tempBan) ? '<span class="pill bad">banned</span>' : ''}${(p.roleKeys||[]).map(r => `<span class="pill good">${esc(r)}</span>`).join('')}</td>
+          </tr>`).join('') || '<tr><td colspan="6" class="muted">No players yet. They appear after their first login.</td></tr>'}
+        </tbody>
+      </table>
+    </div>`;
+  $('#player-search-btn').onclick = () => { state.playerQuery = $('#player-search').value; renderPlayers(); };
+  $('#player-search').addEventListener('keydown', e => { if (e.key === 'Enter') { state.playerQuery = e.target.value; renderPlayers(); } });
+  $('#player-refresh-btn').onclick = () => renderPlayers();
+  $$('tr.clickable', $('#main')).forEach(tr => tr.onclick = () => openPlayer(tr.dataset.id));
+}
+
+async function openPlayer(id) {
+  const d = await api('/editor/api/player/' + encodeURIComponent(id));
+  const p = d.player;
+  state.selectedPlayer = p;
+  const ban = p.banStatus || {};
+  const conts = p._containers || {};
+  const cur = p.currencies || {};
+  const cfg = d.config || {};
+  const grantNote = (cfg.grant_all_researchables ?? true) ? ' Config grant_all_researchables is ON: the whole catalog is written into these lists and granted at login.' : '';
+  $('#main').innerHTML = `
+    <h1>${esc(p.displayName)} <span class="muted" style="font-size:13px; font-weight:400">${esc(p.accountID)}</span></h1>
+    <div class="sub"><span class="pill">logins ${esc(p.loginCount || 0)}</span><span class="pill">last version ${esc(p.lastClientVersion || '?')}</span><span class="pill">last seen ${esc((p.lastLoginAt||'').replace('T',' ').slice(0,19))}</span></div>
+    <div class="grid2">
+      <div class="panel">
+        <h2 style="margin-top:0">Profile</h2>
+        <div class="field"><label class="f">Display name</label><input id="f-displayName" value="${esc(p.displayName)}"></div>
+        <div class="row">
+          <div><label class="f">coins</label><input id="f-coins" type="number" value="${esc(cur.coins ?? 0)}"></div>
+          <div><label class="f">research_main</label><input id="f-research" type="number" value="${esc(cur.research_main ?? 0)}"></div>
+        </div>
+        <div class="field"><label class="f">Roles (comma separated, e.g. admin, mod, vip)</label><input id="f-roleKeys" value="${esc((p.roleKeys||[]).join(', '))}"></div>
+        <div class="field"><label class="f">Owned bundles (comma separated bundle SKUs)</label><input id="f-ownedBundles" value="${esc((p.ownedBundles||[]).join(', '))}"></div>
+        <div class="field"><label class="f">Active cosmetics (comma separated keys)</label><input id="f-cosmetics" value="${esc((p.appearance_activeCosmetics||[]).join(', '))}"></div>
+        <div class="field"><label class="f">Researched cosmetics (researched_cosmetic: cosmetic keys and outfit keys)</label><input id="f-researched_cosmetic" value="${esc((p.researched_cosmetic||[]).join(', '))}"></div>
+        <div class="field"><label class="f">Researched items (researched_item, comma separated keys)</label><input id="f-researched_item" value="${esc((p.researched_item||[]).join(', '))}"></div>
+        <div class="field"><label class="f">Researched blocks (researched_block, comma separated keys)</label><input id="f-researched_block" value="${esc((p.researched_block||[]).join(', '))}"></div>
+        <div class="field"><label class="f">Researched block sets (researched_blockSet, comma separated keys)</label><input id="f-researched_blockSet" value="${esc((p.researched_blockSet||[]).join(', '))}"></div>
+        <div class="muted" style="margin-bottom:10px">These four lists are what the client reads at login (the account JSON keys researched_item, researched_block, researched_blockSet, researched_cosmetic).${esc(grantNote)}</div>
+        <div class="row">
+          <div><label class="f">Primary base ID</label><input id="f-primaryBaseID" value="${esc(p.primaryBaseID || '')}"></div>
+          <div><label class="f">Base IDs (comma separated)</label><input id="f-bases" value="${esc((p.bases||[]).join(', '))}"></div>
+        </div>
+        <div class="row">
+          <div><label class="f">Data segment</label><input id="f-dataSegment" value="${esc(p.dataSegment || 'default')}"></div>
+          <div><label class="f">Free kit reset (ISO time)</label><input id="f-freeKitReset" value="${esc(p.freeKitResetTimestamp || '')}"></div>
+        </div>
+        <button class="primary" id="save-player">Save profile</button>
+        <button id="back-players">Back to players</button>
+      </div>
+      <div class="panel">
+        <h2 style="margin-top:0">Ban / moderation</h2>
+        <div class="row">
+          <div><label class="f">Type</label>
+            <select id="b-type">${['none','mute','tempBan','permBan'].map(t => `<option ${ban.type===t?'selected':''}>${t}</option>`).join('')}</select></div>
+          <div><label class="f">Remaining (seconds)</label><input id="b-remaining" type="number" value="${esc(ban.remainingBanDuration || 0)}"></div>
+        </div>
+        <div class="row">
+          <label class="fixed"><input type="checkbox" id="b-perm" style="width:auto" ${ban.permBan?'checked':''}> permBan</label>
+          <label class="fixed"><input type="checkbox" id="b-temp" style="width:auto" ${ban.tempBan?'checked':''}> tempBan</label>
+          <label class="fixed"><input type="checkbox" id="b-mute" style="width:auto" ${ban.mute?'checked':''}> mute</label>
+        </div>
+        <div class="field"><label class="f">Ban reason</label><input id="b-banReason" value="${esc(ban.banReason || '')}"></div>
+        <div class="field"><label class="f">Warn reason</label><input id="b-warnReason" value="${esc(ban.warnReason || '')}"></div>
+        <button id="save-ban">Save ban status</button>
+        <button class="danger" id="delete-player" style="margin-left:8px">Delete player</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 style="margin-top:0">Grant item to inventory</h2>
+      <div class="row">
+        <div><label class="f">Item key</label><input id="g-itemKey" placeholder="e.g. key from the game's item list"></div>
+        <div><label class="f">Count</label><input id="g-count" type="number" value="1" min="1"></div>
+        <div><label class="f">Container ID (blank = inv_${esc(p.accountID)})</label><input id="g-container" placeholder="inv_${esc(p.accountID)}"></div>
+        <label class="fixed"><input type="checkbox" id="g-unique" style="width:auto"> unique</label>
+        <button class="fixed primary" id="grant-item">Grant</button>
+      </div>
+      <div class="muted">Items appear after the player relogs or reopens that container.</div>
+    </div>
+
+    <div class="panel">
+      <h2 style="margin-top:0">Grant everything</h2>
+      <div class="row">
+        <button class="fixed primary" id="grant-all">Grant everything</button>
+        <button class="fixed" id="grant-all-research">Researchables + cosmetics only</button>
+        <button class="fixed" id="grant-all-items">Every item only</button>
+      </div>
+      <div class="muted">Researchables: every item, block, block set and cosmetic in the 0.1.7 catalog (plus outfit keys). Items: stackable items to 64 copies, one unique instance of every other item, in inv_${esc(p.accountID)}. Applies on the player's next relog (research lists are already in the login reply once saved here).</div>
+    </div>
+
+    <div class="panel">
+      <h2 style="margin-top:0">Containers & bases</h2>
+      ${Object.keys(conts).length ? Object.entries(conts).map(([cid, c]) => `
+        <div style="margin-bottom:10px"><b>${esc(cid)}</b> <span class="muted">(${c.items.length} item stacks)</span>
+          <div style="margin-top:4px">${c.items.map(i => `<span class="pill">${esc(i.itemKey)} x${esc(i.count)}${i.uniqueID ? ' #' + esc(i.uniqueID.slice(0,8)) : ''}</span>`).join('') || '<span class="muted">empty</span>'}</div>
+        </div>`).join('') : '<div class="muted">No containers saved yet.</div>'}
+      <div class="muted" style="margin-top:8px">Saved bases: ${Object.keys(p._bases || {}).map(b => `<span class="pill">${esc(b)}</span>`).join('') || 'none (client starts with an empty base)'}</div>
+    </div>`;
+
+  $('#back-players').onclick = () => switchTab('players');
+  $('#save-player').onclick = async () => {
+    try {
+      const list = (id) => $('#' + id).value.split(',').map(s => s.trim()).filter(Boolean);
+      const body = {
+        displayName: $('#f-displayName').value.trim(),
+        roleKeys: list('f-roleKeys'), ownedBundles: list('f-ownedBundles'),
+        researched_cosmetic: list('f-researched_cosmetic'), researched_item: list('f-researched_item'),
+        researched_block: list('f-researched_block'), researched_blockSet: list('f-researched_blockSet'),
+        appearance_activeCosmetics: list('f-cosmetics'), primaryBaseID: $('#f-primaryBaseID').value.trim(),
+        bases: list('f-bases'), dataSegment: $('#f-dataSegment').value.trim(), freeKitResetTimestamp: $('#f-freeKitReset').value.trim(),
+        currencies: { ...(p.currencies || {}), coins: parseInt($('#f-coins').value || '0', 10), research_main: parseInt($('#f-research').value || '0', 10) },
+      };
+      await api('/editor/api/player/' + encodeURIComponent(id), { method:'PUT', body });
+      toast('Saved profile', 'ok');
+      openPlayer(id);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#save-ban').onclick = async () => {
+    try {
+      const body = { type: $('#b-type').value, permBan: $('#b-perm').checked, tempBan: $('#b-temp').checked, mute: $('#b-mute').checked,
+        banReason: $('#b-banReason').value, warnReason: $('#b-warnReason').value, remainingBanDuration: parseInt($('#b-remaining').value || '0', 10) };
+      await api('/editor/api/player/' + encodeURIComponent(id) + '/ban', { method:'POST', body });
+      toast('Saved ban status', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#delete-player').onclick = async () => {
+    if (!confirm('Delete ' + id + ' and their inventory/bases? This cannot be undone.')) return;
+    try { await api('/editor/api/player/' + encodeURIComponent(id), { method:'DELETE' }); toast('Deleted', 'ok'); switchTab('players'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  $('#grant-item').onclick = async () => {
+    try {
+      const key = $('#g-itemKey').value.trim();
+      if (!key) return toast('Item key required', 'err');
+      const body = { itemKey: key, count: parseInt($('#g-count').value || '1', 10), unique: $('#g-unique').checked };
+      if ($('#g-container').value.trim()) body.containerID = $('#g-container').value.trim();
+      await api('/editor/api/player/' + encodeURIComponent(id) + '/grant', { method:'POST', body });
+      toast('Granted ' + key, 'ok');
+      openPlayer(id);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  const grantAll = async (body, label) => {
+    try {
+      const r = await api('/editor/api/player/' + encodeURIComponent(id) + '/grant_all', { method:'POST', body });
+      toast(label + ': +' + r.research_added + ' research keys, +' + r.items_added + ' item stacks', 'ok');
+      openPlayer(id);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#grant-all').onclick = () => grantAll({ items: true, research: true }, 'Granted everything');
+  $('#grant-all-research').onclick = () => grantAll({ items: false, research: true }, 'Granted researchables');
+  $('#grant-all-items').onclick = () => grantAll({ items: true, research: false }, 'Granted items');
+}
+
+/* ---------------- globals ---------------- */
+async function renderGlobals() {
+  const d = await api('/editor/api/globals');
+  const keys = Object.keys(d.globals);
+  $('#main').innerHTML = `
+    <h1>Globals</h1>
+    <div class="sub">Values served by the <code>g3_fetchGlobal</code> lambda (the client asks for them by key). Each box is JSON; strings must be quoted.</div>
+    <div class="panel" id="globals-panel">
+      ${keys.map(k => `
+        <div class="field" data-key="${esc(k)}">
+          <label class="f"><b>${esc(k)}</b> &mdash; default: <code>${esc(JSON.stringify(d.defaults[k]))}</code></label>
+          <textarea class="code" id="glob-${esc(k)}">${esc(pretty(d.globals[k]))}</textarea>
+        </div>`).join('')}
+      <button class="primary" id="save-globals">Save globals</button>
+    </div>`;
+  $('#save-globals').onclick = async () => {
+    try {
+      const globals = {};
+      $$('#globals-panel .field').forEach(f => { const k = f.dataset.key; globals[k] = JSON.parse($('#glob-' + CSS.escape(k)).value); });
+      await api('/editor/api/globals', { method:'PUT', body: { globals } });
+      toast('Saved globals', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+/* ---------------- bundles ---------------- */
+async function renderBundles() {
+  const d = await api('/editor/api/bundles');
+  const list = Object.values(d.bundles);
+  $('#main').innerHTML = `
+    <h1>Bundles</h1>
+    <div class="sub">Served by <code>g3_fetchBundle</code>. The client only asks for the bundle named by the <code>activeBundleKey_A</code> / <code>activeBundleKey_B</code> globals.</div>
+    <div class="panel">
+      <h2 style="margin-top:0">${state.editingBundle ? 'Edit bundle' : 'New bundle'}</h2>
+      <div class="row">
+        <div><label class="f">Bundle SKU</label><input id="bun-sku" value="${esc(state.editingBundle?.bundleSKU || '')}"></div>
+        <div><label class="f">Display name</label><input id="bun-name" value="${esc(state.editingBundle?.displayName || '')}"></div>
+      </div>
+      <div class="row">
+        <div><label class="f">centCost</label><input id="bun-cent" type="number" value="${esc(state.editingBundle?.centCost ?? 0)}"></div>
+        <div><label class="f">currencyType</label><input id="bun-ctype" value="${esc(state.editingBundle?.currencyType || 'coins')}"></div>
+        <div><label class="f">currencyAmount</label><input id="bun-camt" type="number" value="${esc(state.editingBundle?.currencyAmount ?? 0)}"></div>
+      </div>
+      <div class="field"><label class="f">expireTimestamp (ISO time)</label><input id="bun-exp" value="${esc(state.editingBundle?.expireTimestamp || '')}"></div>
+      <div class="field"><label class="f">researchables JSON (object: key -&gt; array of strings)</label><textarea id="bun-res">${esc(pretty(state.editingBundle?.researchables || {}))}</textarea></div>
+      <button class="primary" id="bun-save">Save bundle</button>
+      <button id="bun-new">New / clear</button>
+    </div>
+    <div class="panel" style="padding:0">
+      <table>
+        <thead><tr><th>SKU</th><th>Name</th><th>centCost</th><th>Currency</th><th></th></tr></thead>
+        <tbody>${list.map(b => `<tr>
+          <td><b>${esc(b.bundleSKU)}</b></td><td>${esc(b.displayName)}</td><td>${esc(b.centCost)}</td>
+          <td>${esc(b.currencyAmount)} ${esc(b.currencyType)}</td>
+          <td class="right"><button class="small" data-edit="${esc(b.bundleSKU)}">Edit</button>
+          <button class="small danger" data-del="${esc(b.bundleSKU)}">Delete</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No bundles yet.</td></tr>'}
+        </tbody>
+      </table>
+    </div>`;
+  $('#bun-new').onclick = () => { state.editingBundle = null; renderBundles(); };
+  $$('[data-edit]').forEach(b => b.onclick = () => { state.editingBundle = d.bundles[b.dataset.edit]; renderBundles(); });
+  $$('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('Delete bundle ' + b.dataset.del + '?')) return; await api('/editor/api/bundles/' + encodeURIComponent(b.dataset.del), { method:'DELETE' }); toast('Deleted', 'ok'); renderBundles(); });
+  $('#bun-save').onclick = async () => {
+    try {
+      const sku = $('#bun-sku').value.trim();
+      if (!sku) return toast('Bundle SKU required', 'err');
+      const body = { displayName: $('#bun-name').value.trim() || sku, centCost: parseInt($('#bun-cent').value || '0', 10),
+        currencyType: $('#bun-ctype').value.trim() || 'coins', currencyAmount: parseInt($('#bun-camt').value || '0', 10),
+        expireTimestamp: $('#bun-exp').value.trim(), researchables: parseJsonField('bun-res', {}) };
+      await api('/editor/api/bundles/' + encodeURIComponent(sku), { method:'PUT', body });
+      toast('Saved bundle ' + sku, 'ok'); state.editingBundle = null; renderBundles();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+/* ---------------- config ---------------- */
+async function renderConfig() {
+  const d = await api('/editor/api/config');
+  const c = d.config;
+  $('#main').innerHTML = `
+    <h1>Config</h1>
+    <div class="sub">Server-side rules for currencies, free kits and research. JSON fields are validated on save.</div>
+    <div class="sub">${d.catalog ? `Catalog of Go Deep 0.1.7: ${d.catalog.items} items, ${d.catalog.blocks} blocks, ${d.catalog.block_sets} block sets, ${d.catalog.cosmetics} cosmetics (outfits: ${esc(d.catalog.cosmetic_groups.join(', '))}) = ${d.catalog.researchable_total} researchable keys.` : ''}</div>
+    <div class="panel">
+      <div class="row">
+        <label class="fixed"><input type="checkbox" id="c-grant-res" style="width:auto" ${c.grant_all_researchables ? 'checked' : ''}> grant_all_researchables (every account owns all items, blocks, block sets and cosmetics)</label>
+      </div>
+      <div class="row">
+        <label class="fixed"><input type="checkbox" id="c-grant-items" style="width:auto" ${c.grant_all_items ? 'checked' : ''}> grant_all_items (new accounts get every item in the inventory once)</label>
+        <div><label class="f">Copies of each stackable item</label><input id="c-stack-count" type="number" min="1" value="${esc(c.all_item_stack_count ?? 64)}"></div>
+      </div>
+      <div class="row">
+        <div><label class="f">Grind multiplier (applied to redeemGrindCurrency's idealAmount)</label><input id="c-grind" type="number" step="0.1" value="${esc(c.grind_multiplier)}"></div>
+      </div>
+      <div class="field"><label class="f">Store purchase SKUs JSON: sku -&gt; {currencyType, currencyAmount}</label><textarea id="c-skus">${esc(pretty(c.store_purchase_skus || {}))}</textarea></div>
+      <div class="field"><label class="f">Free kit items JSON: [{itemKey, count, unique?}]</label><textarea id="c-kit">${esc(pretty(c.free_kit_items || []))}</textarea></div>
+      <div class="field"><label class="f">Default owned researchables for new accounts JSON: [key, ...] (sorted into researched_&lt;kind&gt; by the catalog)</label><textarea id="c-res">${esc(pretty(c.default_owned_researchables || []))}</textarea></div>
+      <div class="field"><label class="f">Default owned bundles JSON: [bundleSKU, ...]</label><textarea id="c-bun">${esc(pretty(c.default_owned_bundles || []))}</textarea></div>
+      <div class="field"><label class="f">metaIAPs JSON (sent in the login reply)</label><textarea id="c-iaps">${esc(pretty(c.meta_iaps || []))}</textarea></div>
+      <div class="field"><label class="f">pendingMessages (one message per line)</label><textarea id="c-pending">${esc((c.pending_messages || []).join('\n'))}</textarea></div>
+      <button class="primary" id="save-config">Save config</button>
+    </div>`;
+  $('#save-config').onclick = async () => {
+    try {
+      const body = {
+        grant_all_researchables: $('#c-grant-res').checked, grant_all_items: $('#c-grant-items').checked,
+        all_item_stack_count: parseInt($('#c-stack-count').value || '64', 10),
+        grind_multiplier: parseFloat($('#c-grind').value || '1'),
+        store_purchase_skus: parseJsonField('c-skus', {}), free_kit_items: parseJsonField('c-kit', []),
+        default_owned_researchables: parseJsonField('c-res', []), default_owned_bundles: parseJsonField('c-bun', []),
+        meta_iaps: parseJsonField('c-iaps', []),
+        pending_messages: $('#c-pending').value.split('\n').map(s => s.trim()).filter(Boolean),
+      };
+      await api('/editor/api/config', { method:'PUT', body });
+      toast('Saved config', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+/* ---------------- private servers ---------------- */
+async function renderPrivate() {
+  const d = await api('/editor/api/private_servers');
+  const list = Object.values(d.private_servers || {});
+  $('#main').innerHTML = `
+    <h1>Private servers</h1>
+    <div class="sub">Created in game through the Private Servers menu (createPrivateServer etc.). Deleting one removes it for every member.</div>
+    <div class="panel" style="padding:0">
+      <table>
+        <thead><tr><th>Name</th><th>Server key</th><th>Slot</th><th>Members</th><th>Plots</th><th></th></tr></thead>
+        <tbody>${list.map(s => `<tr>
+          <td><b>${esc(s.displayName)}</b></td><td class="muted">${esc(s.serverKey)}</td><td>${esc(s.slotID)}</td>
+          <td>${Object.keys(s.accounts || {}).map(a => `<span class="pill">${esc(a)}</span>`).join('')}</td>
+          <td>${Object.keys(s.basePlotAssignments || {}).length}</td>
+          <td class="right"><button class="small danger" data-del="${esc(s.serverKey)}">Delete</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No private servers.</td></tr>'}
+        </tbody>
+      </table>
+    </div>`;
+  $$('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('Delete this private server?')) return; await api('/editor/api/private_servers/' + encodeURIComponent(b.dataset.del), { method:'DELETE' }); toast('Deleted', 'ok'); renderPrivate(); });
+}
+
+/* ---------------- logs ---------------- */
+async function renderLogs() {
+  const cat = state.logCat || '';
+  const d = await api('/editor/api/logs?limit=300&category=' + encodeURIComponent(cat));
+  $('#main').innerHTML = `
+    <h1>Logs</h1>
+    <div class="sub">Newest first. Login, lambda calls, purchases and editor actions are recorded here.</div>
+    <div class="row">
+      <select id="log-cat" style="max-width:220px">
+        ${['', 'login', 'lambda', 'purchase', 'editor', 'report', 'private', 'server', 'api', 'aws'].map(c => `<option value="${c}" ${c===cat?'selected':''}>${c || 'all categories'}</option>`).join('')}
+      </select>
+      <button class="fixed" id="log-refresh">Refresh</button>
+    </div>
+    <div class="panel" style="padding:0">
+      <table>
+        <thead><tr><th>Time</th><th>Category</th><th>Message</th></tr></thead>
+        <tbody>${d.logs.map(l => `<tr class="logline"><td class="muted" style="white-space:nowrap">${esc(new Date(l.ts * 1000).toLocaleString())}</td>
+          <td><span class="pill">${esc(l.category)}</span></td><td>${esc(l.message)}${l.detail ? `<pre class="out">${esc(l.detail)}</pre>` : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No log entries.</td></tr>'}
+        </tbody>
+      </table>
+    </div>`;
+  $('#log-cat').onchange = e => { state.logCat = e.target.value; renderLogs(); };
+  $('#log-refresh').onclick = () => renderLogs();
+}
+
+boot();
+</script>
+</body>
+</html>
